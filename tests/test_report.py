@@ -1,0 +1,44 @@
+import pytest
+
+from repair.report import fill_readme, mcnemar_exact, summarise, wilson
+
+
+def test_wilson_interval():
+    lo, hi = wilson(5, 10)
+    assert lo == pytest.approx(0.2366, abs=1e-3) and hi == pytest.approx(0.7634, abs=1e-3)
+    assert wilson(0, 0) == (0.0, 0.0)
+    assert wilson(10, 10)[1] == pytest.approx(1.0)
+
+
+def test_mcnemar_exact():
+    assert mcnemar_exact(0, 0) == 1.0
+    assert mcnemar_exact(5, 5) == 1.0
+    assert mcnemar_exact(6, 0) == pytest.approx(2 / 64)     # 2 * 0.5^6
+    assert mcnemar_exact(0, 6) == mcnemar_exact(6, 0)
+
+
+def _row(i, solved, calls=1, op="cmp", rank=1):
+    return {"id": i, "solved": solved, "exact": solved, "llm_calls": calls, "prompt_tokens": 100,
+            "output_tokens": 10, "wall_seconds": 5.0, "operator": op, "localisation_rank": rank,
+            "n_suspects": 3}
+
+
+def test_summarise_pairs_and_localisation():
+    runs = {
+        "single": {"a": _row("a", False), "b": _row("b", True), "c": _row("c", False, rank=2)},
+        "loop": {"a": _row("a", True, 2), "b": _row("b", True), "c": _row("c", True, 4, rank=2)},
+    }
+    s = summarise(runs)
+    assert s["n_tasks"] == 3
+    assert s["strategies"]["loop"]["solved"] == 3 and s["strategies"]["single"]["solved"] == 1
+    assert s["strategies"]["loop"]["calls"] == pytest.approx(7 / 3)
+    pair = next(p for p in s["pairs"] if (p["a"], p["b"]) == ("loop", "single"))
+    assert (pair["only_a"], pair["only_b"]) == (2, 0)
+    assert s["localisation"]["top1"] == 2 and s["localisation"]["top2"] == 3
+
+
+def test_fill_readme_replaces_between_markers():
+    text = "a\n<!-- RESULTS:START -->\nold\n<!-- RESULTS:END -->\nb"
+    assert fill_readme(text, "new") == "a\n<!-- RESULTS:START -->\nnew\n<!-- RESULTS:END -->\nb"
+    with pytest.raises(ValueError):
+        fill_readme("no markers", "x")
