@@ -61,6 +61,26 @@
         "unchanged": 79
       }
     },
+    "loop_sampled": {
+      "solved": 35,
+      "n": 75,
+      "rate": 0.4666666666666667,
+      "ci95": [
+        0.35815509458811656,
+        0.5784266084721967
+      ],
+      "exact": 26,
+      "calls": 2.4266666666666667,
+      "tokens": 1608.84,
+      "output_tokens": 482.37333333333333,
+      "seconds": 68.2608,
+      "attempt_status": {
+        "bad_patch": 14,
+        "solved": 35,
+        "tests_fail": 49,
+        "unchanged": 84
+      }
+    },
     "oracle": {
       "solved": 25,
       "n": 75,
@@ -83,6 +103,20 @@
     }
   },
   "pairs": [
+    {
+      "a": "loop_sampled",
+      "b": "retry",
+      "only_a": 9,
+      "only_b": 8,
+      "p": 1.0
+    },
+    {
+      "a": "loop_sampled",
+      "b": "loop",
+      "only_a": 11,
+      "only_b": 7,
+      "p": 0.480682373046875
+    },
     {
       "a": "loop",
       "b": "retry",
@@ -126,6 +160,10 @@
         8,
         20
       ],
+      "loop_sampled": [
+        10,
+        20
+      ],
       "oracle": [
         8,
         20
@@ -142,6 +180,10 @@
       ],
       "loop": [
         5,
+        5
+      ],
+      "loop_sampled": [
+        4,
         5
       ],
       "oracle": [
@@ -162,6 +204,10 @@
         8,
         25
       ],
+      "loop_sampled": [
+        10,
+        25
+      ],
       "oracle": [
         3,
         25
@@ -178,6 +224,10 @@
       ],
       "loop": [
         10,
+        22
+      ],
+      "loop_sampled": [
+        9,
         22
       ],
       "oracle": [
@@ -198,6 +248,10 @@
         0,
         3
       ],
+      "loop_sampled": [
+        2,
+        3
+      ],
       "oracle": [
         0,
         3
@@ -208,7 +262,8 @@
     "strategies": [
       "single",
       "retry",
-      "loop"
+      "loop",
+      "loop_sampled"
     ],
     "min": 2,
     "max": 5,
