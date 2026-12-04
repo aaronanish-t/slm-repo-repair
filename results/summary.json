@@ -1,0 +1,214 @@
+{
+  "n_tasks": 75,
+  "strategies": {
+    "single": {
+      "solved": 21,
+      "n": 75,
+      "rate": 0.28,
+      "ci95": [
+        0.19103020085378442,
+        0.3904090393442836
+      ],
+      "exact": 19,
+      "calls": 1.0,
+      "tokens": 573.3466666666667,
+      "output_tokens": 153.25333333333333,
+      "seconds": 15.4812,
+      "attempt_status": {
+        "bad_patch": 6,
+        "solved": 21,
+        "tests_fail": 15,
+        "unchanged": 33
+      }
+    },
+    "retry": {
+      "solved": 34,
+      "n": 75,
+      "rate": 0.4533333333333333,
+      "ci95": [
+        0.3456961212759212,
+        0.5655182630085175
+      ],
+      "exact": 29,
+      "calls": 2.44,
+      "tokens": 1376.9466666666667,
+      "output_tokens": 360.1333333333333,
+      "seconds": 23.889866666666666,
+      "attempt_status": {
+        "bad_patch": 20,
+        "solved": 34,
+        "tests_fail": 39,
+        "unchanged": 90
+      }
+    },
+    "loop": {
+      "solved": 31,
+      "n": 75,
+      "rate": 0.41333333333333333,
+      "ci95": [
+        0.30877553459149687,
+        0.5263368933653177
+      ],
+      "exact": 23,
+      "calls": 2.493333333333333,
+      "tokens": 1554.2666666666667,
+      "output_tokens": 404.4266666666667,
+      "seconds": 27.918133333333333,
+      "attempt_status": {
+        "bad_patch": 22,
+        "solved": 31,
+        "tests_fail": 55,
+        "unchanged": 79
+      }
+    },
+    "oracle": {
+      "solved": 25,
+      "n": 75,
+      "rate": 0.3333333333333333,
+      "ci95": [
+        0.23708065705320355,
+        0.445827858248363
+      ],
+      "exact": 21,
+      "calls": 1.0,
+      "tokens": 578.6,
+      "output_tokens": 157.04,
+      "seconds": 11.079466666666667,
+      "attempt_status": {
+        "bad_patch": 7,
+        "solved": 25,
+        "tests_fail": 16,
+        "unchanged": 27
+      }
+    }
+  },
+  "pairs": [
+    {
+      "a": "loop",
+      "b": "retry",
+      "only_a": 6,
+      "only_b": 9,
+      "p": 0.60723876953125
+    },
+    {
+      "a": "loop",
+      "b": "single",
+      "only_a": 11,
+      "only_b": 1,
+      "p": 0.00634765625
+    },
+    {
+      "a": "retry",
+      "b": "single",
+      "only_a": 14,
+      "only_b": 1,
+      "p": 0.0009765625
+    },
+    {
+      "a": "oracle",
+      "b": "single",
+      "only_a": 5,
+      "only_b": 1,
+      "p": 0.21875
+    }
+  ],
+  "by_operator": {
+    "arith": {
+      "single": [
+        6,
+        20
+      ],
+      "retry": [
+        9,
+        20
+      ],
+      "loop": [
+        8,
+        20
+      ],
+      "oracle": [
+        8,
+        20
+      ]
+    },
+    "bool": {
+      "single": [
+        4,
+        5
+      ],
+      "retry": [
+        4,
+        5
+      ],
+      "loop": [
+        5,
+        5
+      ],
+      "oracle": [
+        4,
+        5
+      ]
+    },
+    "cmp": {
+      "single": [
+        2,
+        25
+      ],
+      "retry": [
+        7,
+        25
+      ],
+      "loop": [
+        8,
+        25
+      ],
+      "oracle": [
+        3,
+        25
+      ]
+    },
+    "const": {
+      "single": [
+        8,
+        22
+      ],
+      "retry": [
+        13,
+        22
+      ],
+      "loop": [
+        10,
+        22
+      ],
+      "oracle": [
+        10,
+        22
+      ]
+    },
+    "not": {
+      "single": [
+        1,
+        3
+      ],
+      "retry": [
+        1,
+        3
+      ],
+      "loop": [
+        0,
+        3
+      ],
+      "oracle": [
+        0,
+        3
+      ]
+    }
+  },
+  "localisation": {
+    "top1": 70,
+    "top2": 73,
+    "top3": 75,
+    "n": 75,
+    "mean_suspects": 2.92
+  }
+}

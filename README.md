@@ -26,8 +26,66 @@ shows how much is lost to finding the wrong function.
 ## Results
 
 <!-- RESULTS:START -->
-_Run the commands below to fill this in._
+Model: `qwen2.5-coder:1.5b` through Ollama, greedy decoding except where noted. 75 tasks (31 functions in 7 modules). A task counts as solved only if the whole test suite passes after the patch.
+
+| strategy | solved | 95% CI | exact restore | model calls / task | tokens / task | seconds / task |
+|---|---|---|---|---|---|---|
+| single call, top suspect | **21/75 (28%)** | 19-39% | 19 | 1.00 | 573 | 15 |
+| 4 calls, no feedback (resampling) | **34/75 (45%)** | 35-57% | 29 | 2.44 | 1,377 | 24 |
+| 4 calls, test feedback (repair loop) | **31/75 (41%)** | 31-53% | 23 | 2.49 | 1,554 | 28 |
+| single call, true buggy function | **25/75 (33%)** | 24-45% | 21 | 1.00 | 579 | 11 |
+
+Paired comparisons on the same tasks (exact McNemar test):
+
+| comparison | solved only by first | solved only by second | p |
+|---|---|---|---|
+| loop vs retry | 6 | 9 | 0.607 |
+| loop vs single | 11 | 1 | 0.00635 |
+| retry vs single | 14 | 1 | 0.000977 |
+| oracle vs single | 5 | 1 | 0.219 |
+
+What the model's answers did, over all model calls (`unchanged`: returned the code as it was; `bad_patch`: no usable function in the reply; `tests_fail`: a real edit that did not fix it):
+
+| strategy | calls | solved | tests_fail | unchanged | bad_patch |
+|---|---|---|---|---|---|
+| single | 75 | 28% | 20% | 44% | 8% |
+| retry | 183 | 19% | 21% | 49% | 11% |
+| loop | 187 | 17% | 29% | 42% | 12% |
+| oracle | 75 | 33% | 21% | 36% | 9% |
+
+Localisation without a model (Ochiai, from per-test coverage): the buggy function is ranked first in 93% of tasks, in the top 2 in 97% and in the top 3 in 100%, out of 2.9 suspects on average.
+
+Solved by bug type:
+
+| bug type | tasks | single | retry | loop | oracle |
+|---|---|---|---|---|---|
+| arith | 20 | 30% | 45% | 40% | 40% |
+| bool | 5 | 80% | 80% | 100% | 80% |
+| cmp | 25 | 8% | 28% | 32% | 12% |
+| const | 22 | 36% | 59% | 45% | 45% |
+| not | 3 | 33% | 33% | 0% | 0% |
 <!-- RESULTS:END -->
+
+### What the numbers say
+
+- **More attempts help; test feedback does not add to that.** Going from one call to up to four
+  raises the solve rate from 28% to 41-45%, and both gains are significant (p < 0.01). But the loop
+  with test feedback solves no more than plain resampling on the same budget (31 vs 34 tasks;
+  6 vs 9 solved by only one of them, p = 0.61). For this 1.5B model, the gain comes from sampling
+  more, not from reading the test results.
+- **The main failure is doing nothing.** In 36-49% of calls the model returns the function
+  unchanged, often after writing a plausible diagnosis. In the loop, right after being told that
+  its answer was identical to the original and must change, it returned the same code again in
+  28 of 46 cases.
+- **Finding the bug is not the bottleneck.** Coverage-based localisation ranks the buggy function
+  first in 93% of tasks without any model call, and handing the model the true function (`oracle`)
+  gives 33% vs 28%, a difference that is not significant (p = 0.22).
+- **Off-by-one comparisons are hardest.** `<` vs `<=` bugs are solved 8% of the time in one call,
+  against 30-36% for wrong operators and constants.
+
+The benchmark is small (75 tasks, one model, greedy except the resampled calls), so the
+confidence intervals are wide; the paired tests are the safer comparison. A second model
+(`llama3.2:3b`) is being run on the same tasks and will be added here.
 
 Every attempt is logged in `results/<strategy>.jsonl`: the prompt, the model's reply, the patch,
 the test outcome, tokens and time. `results/mutate.log` lists every candidate bug and whether the
@@ -79,7 +137,7 @@ ollama pull qwen2.5-coder:1.5b
 python -m repair.mutate                                 # benchmark/tasks.jsonl (already committed)
 python -m repair.run --strategy single retry loop oracle   # results/*.jsonl, resumable
 python -m repair.report                                 # tables above + results/summary.json
-pytest                                                  # 94 tests; no model needed (scripted fake)
+pytest                                                  # 96 tests; no model needed (scripted fake)
 ```
 
 `python -m repair.run --strategy loop --limit 5` is a quick check. `--model` takes any Ollama model.
