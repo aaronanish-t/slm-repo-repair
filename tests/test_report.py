@@ -1,6 +1,6 @@
 import pytest
 
-from repair.report import fill_readme, mcnemar_exact, summarise, wilson
+from repair.report import comparison, fill_readme, mcnemar_exact, result_dirs, summarise, wilson
 
 
 def test_wilson_interval():
@@ -35,6 +35,24 @@ def test_summarise_pairs_and_localisation():
     pair = next(p for p in s["pairs"] if (p["a"], p["b"]) == ("loop", "single"))
     assert (pair["only_a"], pair["only_b"]) == (2, 0)
     assert s["localisation"]["top1"] == 2 and s["localisation"]["top2"] == 3
+
+
+def test_result_dirs_finds_main_and_extra_models(tmp_path):
+    (tmp_path / "single.jsonl").write_text("")
+    (tmp_path / "llama").mkdir()
+    (tmp_path / "llama" / "loop.jsonl").write_text("")
+    (tmp_path / "empty").mkdir()
+    assert result_dirs(tmp_path) == [tmp_path, tmp_path / "llama"]
+    assert result_dirs(tmp_path / "missing") == []
+
+
+def test_comparison_has_one_row_per_model():
+    a = summarise({"single": {"x": _row("x", True)}})
+    b = summarise({"single": {"x": _row("x", False)}, "loop": {"x": _row("x", True)}})
+    table = comparison([("m1", a), ("m2", b)]).splitlines()
+    assert len(table) == 4
+    assert "`m1` | 1/1 (100%) | -" in table[2]
+    assert "`m2` | 0/1 (0%) | 1/1 (100%)" in table[3]
 
 
 def test_fill_readme_replaces_between_markers():

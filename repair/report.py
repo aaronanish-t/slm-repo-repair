@@ -147,15 +147,45 @@ def fill_readme(text: str, block: str) -> str:
     return pattern.sub(lambda _: f"{START}\n{block}\n{END}", text)
 
 
+def result_dirs(results_dir: Path = RESULTS_DIR) -> list[Path]:
+    """results/ holds the main model; each subfolder with result files holds another model."""
+    dirs = [results_dir] + sorted(p for p in results_dir.iterdir() if p.is_dir()) if results_dir.exists() else []
+    return [d for d in dirs if any((d / f"{name}.jsonl").exists() for name in ORDER)]
+
+
+def model_name(runs: dict[str, dict[str, dict]]) -> str:
+    return next(iter(next(iter(runs.values())).values())).get("model", "?")
+
+
+def comparison(models: list[tuple[str, dict]]) -> str:
+    """One row per model: solve rate of each strategy."""
+    names = [x for x in ORDER if any(x in s["strategies"] for _, s in models)]
+    lines = ["| model | " + " | ".join(LABELS[x] for x in names) + " |", "|---|" + "---|" * len(names)]
+    for model, s in models:
+        cells = []
+        for x in names:
+            r = s["strategies"].get(x)
+            cells.append(f"{r['solved']}/{r['n']} ({100 * r['rate']:.0f}%)" if r else "-")
+        lines.append(f"| `{model}` | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
 def main():
-    runs = load()
-    if not runs:
+    dirs = result_dirs()
+    if not dirs:
         raise SystemExit("no results yet: run python -m repair.run first")
     tasks = [json.loads(line) for line in TASKS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
-    s = summarise(runs)
-    model = next(iter(next(iter(runs.values())).values())).get("model", "?")
-    (RESULTS_DIR / "summary.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
-    block = tables(s, tasks, model)
+    models = []
+    for d in dirs:
+        runs = load(d)
+        s = summarise(runs)
+        (d / "summary.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+        models.append((model_name(runs), s))
+    if len(models) == 1:
+        block = tables(models[0][1], tasks, models[0][0])
+    else:
+        block = "\n\n".join(["Solve rate by model and strategy (details for each model below):", comparison(models)]
+                            + [f"### `{m}`\n\n" + tables(s, tasks, m) for m, s in models])
     README.write_text(fill_readme(README.read_text(encoding="utf-8"), block), encoding="utf-8")
     print(block)
 
