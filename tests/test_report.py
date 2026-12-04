@@ -37,6 +37,23 @@ def test_summarise_pairs_and_localisation():
     assert s["localisation"]["top1"] == 2 and s["localisation"]["top2"] == 3
 
 
+def test_first_call_noise_counts_disagreeing_first_calls():
+    def row(i, first):
+        r = _row(i, first)
+        r["attempts"] = [{"status": "solved" if first else "tests_fail"}]
+        return r
+
+    runs = {
+        "single": {"a": row("a", True), "b": row("b", False), "c": row("c", True)},
+        "retry": {"a": row("a", True), "b": row("b", True), "c": row("c", True)},
+        "loop": {"a": row("a", False), "b": row("b", True), "c": row("c", True)},
+        "oracle": {"a": row("a", False), "b": row("b", False), "c": row("c", False)},
+    }
+    noise = summarise(runs)["first_call_noise"]
+    assert noise["strategies"] == ["single", "retry", "loop"]       # oracle asks a different question
+    assert (noise["min"], noise["max"], noise["n"]) == (1, 2, 3)
+
+
 def test_result_dirs_finds_main_and_extra_models(tmp_path):
     (tmp_path / "single.jsonl").write_text("")
     (tmp_path / "llama").mkdir()

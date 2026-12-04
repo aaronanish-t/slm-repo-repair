@@ -12,11 +12,17 @@ Strategies (all use the same prompt and the same localiser):
             the second call on a suspect samples at temperature 0.7.
             No feedback: every call sees the original failure only.
     loop    the same 4-call schedule, but each call also sees what earlier
-            attempts changed and how the tests responded (test feedback).
+            attempts changed and how the tests responded (test feedback);
+            every call is greedy.
+    loop_sampled
+            loop with retry's temperature schedule (0.7 on the second call
+            on a suspect).
     oracle  one call on the function that really contains the bug.
 
-retry and loop make the same number of calls on the same functions, so the
-difference between them is the effect of feedback alone, not of extra tries.
+retry, loop and loop_sampled make the same number of calls on the same
+functions. retry and loop differ in two ways (feedback, and sampling on the
+second call); loop_sampled vs retry differs only in feedback, and loop_sampled
+vs loop only in sampling.
 """
 
 from __future__ import annotations
@@ -53,6 +59,7 @@ STRATEGIES = {
     "single": Strategy("single", budget=1, per_target=1, feedback=False),
     "retry": Strategy("retry", budget=4, per_target=2, feedback=False, retry_temperature=0.7),
     "loop": Strategy("loop", budget=4, per_target=2, feedback=True),
+    "loop_sampled": Strategy("loop_sampled", budget=4, per_target=2, feedback=True, retry_temperature=0.7),
     "oracle": Strategy("oracle", budget=1, per_target=1, feedback=False, oracle=True),
 }
 

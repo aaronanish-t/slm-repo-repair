@@ -1,9 +1,9 @@
-# Can a 1.5B code model fix bugs in a repository? A test-driven repair loop, measured
+# Can small language models fix bugs in a repository? A test-driven repair loop, measured
 
 [![tests](https://github.com/aaronanish-t/slm-repo-repair/actions/workflows/tests.yml/badge.svg)](https://github.com/aaronanish-t/slm-repo-repair/actions/workflows/tests.yml)
 
-A small, fully local experiment on **repository-level bug repair with a small language model**
-(`qwen2.5-coder:1.5b`, run on a laptop CPU through Ollama). The model gets what a developer gets:
+A small, fully local experiment on **repository-level bug repair with small language models**
+(`qwen2.5-coder:1.5b` and `llama3.2:3b`, run on a laptop CPU through Ollama). The model gets what a developer gets:
 failing tests and the code. It has to find the bug among seven modules and patch it so that the
 whole test suite passes.
 
@@ -16,23 +16,34 @@ strategy changes:
 |---|---|---|
 | `single` | 1 | the failing tests and the top-ranked suspect function |
 | `retry` | up to 4 | the same as `single`; the 2nd call on a function samples at temperature 0.7 |
-| `loop` | up to 4 | the same, plus every earlier attempt on that function and the test results it produced |
+| `loop` | up to 4 | the same, plus every earlier attempt on that function and the test results it produced; every call greedy |
 | `oracle` | 1 | like `single`, but on the function that really has the bug |
 
 `retry` and `loop` make the same calls on the same functions (two on the top suspect, then two on
-the next one), so **the difference between them is the effect of test feedback alone**. `oracle`
-shows how much is lost to finding the wrong function.
+the next one). They differ in two ways, though: `loop` sees test feedback, and its second call on
+a function is greedy where `retry`'s is sampled at 0.7. So `loop` vs `retry` compares *greedy
+repair with feedback* against *sampling without feedback*; it does not isolate feedback.
+`oracle` shows how much is lost to finding the wrong function.
 
 ## Results
 
 <!-- RESULTS:START -->
+Solve rate by model and strategy (details for each model below):
+
+| model | single call, top suspect | 4 calls, no feedback, sampled retries | 4 calls, test feedback, greedy retries | single call, true buggy function |
+|---|---|---|---|---|
+| `qwen2.5-coder:1.5b` | 21/75 (28%) | 34/75 (45%) | 31/75 (41%) | 25/75 (33%) |
+| `llama3.2:3b` | 36/75 (48%) | 52/75 (69%) | 42/75 (56%) | 40/75 (53%) |
+
+### `qwen2.5-coder:1.5b`
+
 Model: `qwen2.5-coder:1.5b` through Ollama, greedy decoding except where noted. 75 tasks (31 functions in 7 modules). A task counts as solved only if the whole test suite passes after the patch.
 
 | strategy | solved | 95% CI | exact restore | model calls / task | tokens / task | seconds / task |
 |---|---|---|---|---|---|---|
 | single call, top suspect | **21/75 (28%)** | 19-39% | 19 | 1.00 | 573 | 15 |
-| 4 calls, no feedback (resampling) | **34/75 (45%)** | 35-57% | 29 | 2.44 | 1,377 | 24 |
-| 4 calls, test feedback (repair loop) | **31/75 (41%)** | 31-53% | 23 | 2.49 | 1,554 | 28 |
+| 4 calls, no feedback, sampled retries | **34/75 (45%)** | 35-57% | 29 | 2.44 | 1,377 | 24 |
+| 4 calls, test feedback, greedy retries | **31/75 (41%)** | 31-53% | 23 | 2.49 | 1,554 | 28 |
 | single call, true buggy function | **25/75 (33%)** | 24-45% | 21 | 1.00 | 579 | 11 |
 
 Paired comparisons on the same tasks (exact McNemar test):
@@ -53,6 +64,8 @@ What the model's answers did, over all model calls (`unchanged`: returned the co
 | loop | 187 | 17% | 29% | 42% | 12% |
 | oracle | 75 | 33% | 21% | 36% | 9% |
 
+Decoding noise: single, retry, loop send the same first request (same prompt, greedy, same seed), yet its outcome differs between two of them on 2-5 of 75 tasks (Ollama's greedy decoding on CPU is not bit-for-bit repeatable), so a gap of a few tasks between strategies can come from decoding alone.
+
 Localisation without a model (Ochiai, from per-test coverage): the buggy function is ranked first in 93% of tasks, in the top 2 in 97% and in the top 3 in 100%, out of 2.9 suspects on average.
 
 Solved by bug type:
@@ -64,28 +77,85 @@ Solved by bug type:
 | cmp | 25 | 8% | 28% | 32% | 12% |
 | const | 22 | 36% | 59% | 45% | 45% |
 | not | 3 | 33% | 33% | 0% | 0% |
+
+### `llama3.2:3b`
+
+Model: `llama3.2:3b` through Ollama, greedy decoding except where noted. 75 tasks (31 functions in 7 modules). A task counts as solved only if the whole test suite passes after the patch.
+
+| strategy | solved | 95% CI | exact restore | model calls / task | tokens / task | seconds / task |
+|---|---|---|---|---|---|---|
+| single call, top suspect | **36/75 (48%)** | 37-59% | 26 | 1.00 | 595 | 30 |
+| 4 calls, no feedback, sampled retries | **52/75 (69%)** | 58-79% | 37 | 1.92 | 1,109 | 45 |
+| 4 calls, test feedback, greedy retries | **42/75 (56%)** | 45-67% | 30 | 2.13 | 1,493 | 63 |
+| single call, true buggy function | **40/75 (53%)** | 42-64% | 28 | 1.00 | 586 | 21 |
+
+Paired comparisons on the same tasks (exact McNemar test):
+
+| comparison | solved only by first | solved only by second | p |
+|---|---|---|---|
+| loop vs retry | 3 | 13 | 0.0213 |
+| loop vs single | 6 | 0 | 0.0312 |
+| retry vs single | 17 | 1 | 0.000145 |
+| oracle vs single | 5 | 1 | 0.219 |
+
+What the model's answers did, over all model calls (`unchanged`: returned the code as it was; `bad_patch`: no usable function in the reply; `tests_fail`: a real edit that did not fix it):
+
+| strategy | calls | solved | tests_fail | unchanged | bad_patch |
+|---|---|---|---|---|---|
+| single | 75 | 48% | 48% | 4% | 0% |
+| retry | 144 | 36% | 54% | 6% | 3% |
+| loop | 160 | 26% | 66% | 7% | 1% |
+| oracle | 75 | 53% | 43% | 3% | 1% |
+
+Decoding noise: single, retry, loop send the same first request (same prompt, greedy, same seed), yet its outcome differs between two of them on 2-4 of 75 tasks (Ollama's greedy decoding on CPU is not bit-for-bit repeatable), so a gap of a few tasks between strategies can come from decoding alone.
+
+Localisation without a model (Ochiai, from per-test coverage): the buggy function is ranked first in 93% of tasks, in the top 2 in 97% and in the top 3 in 100%, out of 2.9 suspects on average.
+
+Solved by bug type:
+
+| bug type | tasks | single | retry | loop | oracle |
+|---|---|---|---|---|---|
+| arith | 20 | 55% | 70% | 65% | 60% |
+| bool | 5 | 60% | 60% | 60% | 60% |
+| cmp | 25 | 40% | 80% | 56% | 44% |
+| const | 22 | 50% | 59% | 50% | 59% |
+| not | 3 | 33% | 67% | 33% | 33% |
 <!-- RESULTS:END -->
 
 ### What the numbers say
 
-- **More attempts help; test feedback does not add to that.** Going from one call to up to four
-  raises the solve rate from 28% to 41-45%, and both gains are significant (p < 0.01). But the loop
-  with test feedback solves no more than plain resampling on the same budget (31 vs 34 tasks;
-  6 vs 9 solved by only one of them, p = 0.61). For this 1.5B model, the gain comes from sampling
-  more, not from reading the test results.
-- **The main failure is doing nothing.** In 36-49% of calls the model returns the function
-  unchanged, often after writing a plausible diagnosis. In the loop, right after being told that
-  its answer was identical to the original and must change, it returned the same code again in
-  28 of 46 cases.
+- **More attempts help both models.** Up to four calls with resampling raise the solve rate
+  from 28% to 45% for `qwen2.5-coder:1.5b` and from 48% to 69% for `llama3.2:3b`
+  (p < 0.001 for both).
+- **Greedy repair with test feedback does no better than resampling, and for the 3B model it
+  does worse.** `qwen2.5-coder:1.5b`: 31 vs 34 tasks (6 vs 9 solved by only one, p = 0.61).
+  `llama3.2:3b`: 42 vs 52 (3 vs 13, p = 0.021). Most of the gap is on the second call on the
+  top suspect, which `retry` turns into a solve 8 and 11 times and `loop` only 6 and 5 times.
+- **Shown its failed edit, the greedy loop often submits it again.** When the first call made a
+  real edit that failed the tests, `loop`'s second call returned the *identical* edit in 12 of 16
+  cases for qwen and 8 of 35 for llama, even though the prompt said it had failed. `retry`, which
+  never sees the earlier attempt and samples instead, repeated itself in 1 of 10 and 2 of 28 cases.
+  Because `loop` is both greedy and fed back its own answer, this design cannot say which of the
+  two causes the anchoring; a loop that samples like `retry` would separate them.
+- **The two models fail in different ways.** The 1.5B coder returns the function unchanged in
+  36-49% of calls, often after writing a plausible diagnosis. In the loop, right after being told
+  its answer was identical to the original, it returned the same code again in 28 of 46 cases.
+  The 3B model almost never does that (3-7% of calls), but 43-66% of its calls are real edits that
+  still fail the tests.
+- **The general 3B model beats the 1.5B code model** on the same tasks with every strategy
+  except the greedy loop: single call 48% vs 28% (19 tasks solved only by llama, 4 only by qwen,
+  p = 0.003); loop 56% vs 41% (p = 0.07).
 - **Finding the bug is not the bottleneck.** Coverage-based localisation ranks the buggy function
-  first in 93% of tasks without any model call, and handing the model the true function (`oracle`)
-  gives 33% vs 28%, a difference that is not significant (p = 0.22).
-- **Off-by-one comparisons are hardest.** `<` vs `<=` bugs are solved 8% of the time in one call,
-  against 30-36% for wrong operators and constants.
+  first in 93% of tasks without any model call. Handing the model the true function (`oracle`)
+  adds 5 points for both models (33% vs 28%, 53% vs 48%; p = 0.22 for both).
+- **Off-by-one comparisons are hardest for the small coder.** `<` vs `<=` bugs are solved 8% of
+  the time in one call by qwen, against 30-36% for wrong operators and constants. llama solves
+  40% of them in one call and 80% with resampling.
 
-The benchmark is small (75 tasks, one model, greedy except the resampled calls), so the
-confidence intervals are wide; the paired tests are the safer comparison. A second model
-(`llama3.2:3b`) is being run on the same tasks and will be added here.
+The benchmark is small (75 tasks, greedy except the resampled calls), so the confidence intervals
+are wide; the paired tests are the safer comparison. Even greedy decoding is not exactly
+repeatable through Ollama: the first call is the same request in `single`, `retry` and `loop`,
+and its outcome still differs on 2-5 of the 75 tasks, so gaps of a few tasks can be noise.
 
 Every attempt is logged in `results/<strategy>.jsonl`: the prompt, the model's reply, the patch,
 the test outcome, tokens and time. `results/mutate.log` lists every candidate bug and whether the
@@ -137,7 +207,11 @@ ollama pull qwen2.5-coder:1.5b
 python -m repair.mutate                                 # benchmark/tasks.jsonl (already committed)
 python -m repair.run --strategy single retry loop oracle   # results/*.jsonl, resumable
 python -m repair.report                                 # tables above + results/summary.json
-pytest                                                  # 96 tests; no model needed (scripted fake)
+pytest                                                  # 99 tests; no model needed (scripted fake)
+
+# second model: results go to their own folder and get their own tables
+ollama pull llama3.2:3b
+python -m repair.run --strategy single retry loop oracle --model llama3.2:3b --out-dir results/llama3.2-3b
 ```
 
 `python -m repair.run --strategy loop --limit 5` is a quick check. `--model` takes any Ollama model.
@@ -166,8 +240,10 @@ tests/                unit and end-to-end tests of the engine
   described in an issue rather than by tests.
 - Tests define success. A patch that passes every test is counted as solved even if it differs
   from the original code. "Exact restore" is reported to show how often that happens.
-- One model and one prompt. Results for other models or prompts can differ, and the harness is
+- Two models and one prompt. Results for other models or prompts can differ, and the harness is
   built to compare them (`--model`).
+- Times are wall-clock on a laptop CPU. For about 5 minutes of the `llama3.2:3b` loop run, other
+  CPU work ran alongside it, so that row's seconds per task are slightly high.
 - The model's code runs locally in a temporary copy of the library, with a timeout but no other
   sandbox. That is acceptable for this library and model, but not for untrusted code in general.
 

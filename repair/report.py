@@ -18,14 +18,19 @@ from pathlib import Path
 
 from .paths import RESULTS_DIR, ROOT, TASKS_FILE
 
-ORDER = ["single", "retry", "loop", "oracle"]
+ORDER = ["single", "retry", "loop", "loop_sampled", "oracle"]
 LABELS = {
     "single": "single call, top suspect",
-    "retry": "4 calls, no feedback (resampling)",
-    "loop": "4 calls, test feedback (repair loop)",
+    "retry": "4 calls, no feedback, sampled retries",
+    "loop": "4 calls, test feedback, greedy retries",
+    "loop_sampled": "4 calls, test feedback, sampled retries",
     "oracle": "single call, true buggy function",
 }
-PAIRS = [("loop", "retry"), ("loop", "single"), ("retry", "single"), ("oracle", "single")]
+PAIRS = [("loop_sampled", "retry"), ("loop_sampled", "loop"), ("loop", "retry"), ("loop", "single"),
+         ("retry", "single"), ("oracle", "single")]
+# These strategies send the very same first request (same prompt, greedy, same seed),
+# so disagreement on their first call measures decoding nondeterminism.
+SAME_FIRST_CALL = ["single", "retry", "loop", "loop_sampled"]
 README = ROOT / "README.md"
 START, END = "<!-- RESULTS:START -->", "<!-- RESULTS:END -->"
 
@@ -58,6 +63,22 @@ def load(results_dir: Path = RESULTS_DIR) -> dict[str, dict[str, dict]]:
     return runs
 
 
+def first_call_noise(runs: dict[str, dict[str, dict]], common: set) -> dict | None:
+    """For strategies whose first request is identical, on how many tasks does
+    the first call's outcome (solved or not) differ between two of them?"""
+    names = [x for x in SAME_FIRST_CALL if x in runs]
+    if len(names) < 2:
+        return None
+
+    def first_solved(name, i):
+        attempts = runs[name][i].get("attempts") or [{}]
+        return attempts[0].get("status") == "solved"
+
+    diffs = [sum(first_solved(a, i) != first_solved(b, i) for i in common)
+             for k, a in enumerate(names) for b in names[k + 1:]]
+    return {"strategies": names, "min": min(diffs), "max": max(diffs), "n": len(common)}
+
+
 def summarise(runs: dict[str, dict[str, dict]]) -> dict:
     common = set.intersection(*(set(r) for r in runs.values())) if runs else set()
     out = {"n_tasks": len(common), "strategies": {}, "pairs": [], "by_operator": defaultdict(dict)}
@@ -84,6 +105,7 @@ def summarise(runs: dict[str, dict[str, dict]]) -> dict:
             only_b = sum(runs[b][i]["solved"] and not runs[a][i]["solved"] for i in common)
             out["pairs"].append({"a": a, "b": b, "only_a": only_a, "only_b": only_b,
                                  "p": mcnemar_exact(only_a, only_b)})
+    out["first_call_noise"] = first_call_noise(runs, common)
     any_run = next(iter(runs.values()), {})
     ranks = [any_run[i]["localisation_rank"] for i in common]
     out["localisation"] = {
@@ -127,6 +149,12 @@ def tables(s: dict, tasks: list[dict], model: str) -> str:
             total = sum(st.values())
             lines.append(f"| {name} | {total} | " + " | ".join(
                 _pct(st.get(k, 0), total) for k in ("solved", "tests_fail", "unchanged", "bad_patch")) + " |")
+    noise = s.get("first_call_noise")
+    if noise:
+        lines += ["", f"Decoding noise: {', '.join(noise['strategies'])} send the same first request (same "
+                  f"prompt, greedy, same seed), yet its outcome differs between two of them on "
+                  f"{noise['min']}-{noise['max']} of {noise['n']} tasks (Ollama's greedy decoding on CPU is not "
+                  "bit-for-bit repeatable), so a gap of a few tasks between strategies can come from decoding alone."]
     loc = s["localisation"]
     lines += ["", f"Localisation without a model (Ochiai, from per-test coverage): the buggy function is ranked "
               f"first in {_pct(loc['top1'], loc['n'])} of tasks, in the top 2 in {_pct(loc['top2'], loc['n'])} "

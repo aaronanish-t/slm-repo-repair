@@ -204,6 +204,16 @@
       ]
     }
   },
+  "first_call_noise": {
+    "strategies": [
+      "single",
+      "retry",
+      "loop"
+    ],
+    "min": 2,
+    "max": 5,
+    "n": 75
+  },
   "localisation": {
     "top1": 70,
     "top2": 73,

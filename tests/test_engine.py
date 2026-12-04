@@ -57,6 +57,13 @@ def test_loop_feeds_back_results_and_retry_does_not():
     assert retry_llm.temperatures == [0.0, 0.7] and loop_llm.temperatures == [0.0, 0.0]
 
 
+def test_loop_sampled_has_feedback_and_retrys_temperatures():
+    llm = Scripted(WRONG, FIXED)
+    out = solve(leap_task(), STRATEGIES["loop_sampled"], llm)
+    assert out["solved"] and "Attempt 1 to fix" in llm.prompts[1]
+    assert llm.temperatures == [0.0, 0.7]
+
+
 def test_loop_moves_to_the_next_suspect_after_two_failures():
     llm = Scripted(WRONG, WRONG, "def days_in_month(year, month):\n    return 30\n")
     out = solve(leap_task(), STRATEGIES["loop"], llm)
