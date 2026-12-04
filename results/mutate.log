@@ -180,4 +180,4 @@ killed   minilib/text.py:37 camel_to_snake arith ' - ' -> ' + '
 killed   minilib/text.py:37 camel_to_snake const '1' -> '0'
 killed   minilib/text.py:45 is_palindrome cmp ' == ' -> ' != '
 killed   minilib/text.py:45 is_palindrome const '1' -> '0'
-163 mutants caught by the tests; 75 tasks -> C:\Users\HP\Documents\Projects\slm-repo-repair\benchmark\tasks.jsonl
+163 mutants caught by the tests; 75 tasks -> tasks.jsonl

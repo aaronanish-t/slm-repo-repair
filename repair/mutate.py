@@ -174,7 +174,7 @@ def main(argv=None):
     mutants = generate()
     tasks = sample(mutants, args.per_function, args.seed)
     args.out.write_text("".join(json.dumps(t) + "\n" for t in tasks), encoding="utf-8")
-    print(f"{len(mutants)} mutants caught by the tests; {len(tasks)} tasks -> {args.out}")
+    print(f"{len(mutants)} mutants caught by the tests; {len(tasks)} tasks -> {args.out.name}")
 
 
 if __name__ == "__main__":
